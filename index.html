@@ -1,0 +1,2026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Higher English RUAE Studio — SQA Preparation & Pupil Tracker</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter for crisp UI & Merriweather for authentic editorial passages -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['Merriweather', 'Georgia', 'serif'],
+          },
+          colors: {
+            ink: '#0F172A',
+            paper: '#FAF9F6',
+            thistle: {
+              50: '#F5F3FF',
+              100: '#EDE9FE',
+              600: '#5B21B6',
+              700: '#4C1D95',
+              800: '#3B0764',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom subtle scrollbars and smooth transitions */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    .passage-line {
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+    @keyframes pulseSubtle {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+    .animate-pulse-subtle {
+      animation: pulseSubtle 1.8s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased selection:bg-indigo-100 selection:text-indigo-900 min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container (Replaces alert()) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Custom Modal Container -->
+  <div id="modal-overlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+    <div id="modal-content" class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 transform transition-all">
+      <!-- Dynamic modal content injected here -->
+    </div>
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-900 text-white flex items-center justify-center shadow-xs shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-slate-900 text-base sm:text-lg tracking-tight leading-none">Higher English RUAE</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">SQA Studio</span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block mt-0.5">Reading for Understanding, Analysis &amp; Evaluation</p>
+        </div>
+      </div>
+
+      <!-- Active Pupil / Navigation Actions -->
+      <div id="header-actions" class="flex items-center gap-2 sm:gap-3">
+        <!-- Populated dynamically based on auth state -->
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main id="app-root" class="flex-1 flex flex-col">
+    <!-- Views rendered dynamically -->
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * HIGHER ENGLISH RUAE STUDIO — CORE DATA, STATE & LOGIC
+     * ============================================================================
+     */
+
+    // Gemini API configuration (Runtime provides key when empty string is used)
+    const apiKey = "";
+    const GEMINI_MODEL = "gemini-3-flash-preview";
+
+    // SQA Question Type Definitions & Pedagogical Formulae
+    const RUAE_SKILL_META = {
+      "Own Words": {
+        category: "Understanding",
+        badgeClass: "bg-sky-100 text-sky-800 border-sky-200",
+        formulaTitle: "SQA Own Words Strategy (U)",
+        steps: [
+          "Locate the exact lines specified in the question.",
+          "Identify the key ideas/points made by the writer (1 distinct point per mark).",
+          "Translate the ideas into your own words—never 'lift' key analytical, figurative, or descriptive words from the text.",
+          "Use clear bullet points matching the number of marks available."
+        ]
+      },
+      "Link Question": {
+        category: "Understanding & Analysis",
+        badgeClass: "bg-teal-100 text-teal-800 border-teal-200",
+        formulaTitle: "SQA Link Formula (2 Marks)",
+        steps: [
+          "1. Quote the word or short phrase from the link sentence that refers BACK to the previous paragraph.",
+          "2. Explain in your own words what that previous idea/topic was (1 mark).",
+          "3. Quote the word or short phrase that points FORWARD to the new idea.",
+          "4. Explain in your own words what new idea is introduced next (1 mark)."
+        ]
+      },
+      "Word Choice": {
+        category: "Analysis",
+        badgeClass: "bg-indigo-100 text-indigo-800 border-indigo-200",
+        formulaTitle: "SQA Word Choice Formula (A)",
+        steps: [
+          "1. Quote a single word or brief phrase accurately (do not quote whole sentences).",
+          "2. State its connotations ('...has connotations of...').",
+          "3. Explain how these connotations convey the writer's specific point, mood, or attitude in context."
+        ]
+      },
+      "Imagery": {
+        category: "Analysis",
+        badgeClass: "bg-purple-100 text-purple-800 border-purple-200",
+        formulaTitle: "SQA Imagery 'Just As... So Too...' Formula (2 Marks)",
+        steps: [
+          "1. Quote the image and identify the technique (simile, metaphor, or personification).",
+          "2. Unpack the literal root: 'Just as [literal object/action] involves [literal qualities]...'",
+          "3. Connect to the figurative context: '...so too does [subject in passage] show [figurative meaning/writer's point].'"
+        ]
+      },
+      "Sentence Structure": {
+        category: "Analysis",
+        badgeClass: "bg-amber-100 text-amber-800 border-amber-200",
+        formulaTitle: "SQA Sentence Structure Formula (A)",
+        steps: [
+          "1. Identify a specific structural feature (e.g., list, climax/anti-climax, short minor sentence, rhetorical question, parenthesis, colon/dash explanation, repetition, inversion).",
+          "2. Quote or clearly pinpoint where it appears.",
+          "3. Explain the exact effect this structure creates in relation to the writer's argument."
+        ]
+      },
+      "Tone": {
+        category: "Analysis",
+        badgeClass: "bg-rose-100 text-rose-800 border-rose-200",
+        formulaTitle: "SQA Tone Formula (2 Marks)",
+        steps: [
+          "1. Identify the tone accurately using a precise adjective (e.g., sardonic, exasperated, nostalgic, incredulous, urgent, self-deprecating).",
+          "2. Quote evidence (word choice, imagery, or sentence structure) that creates this voice.",
+          "3. Analyse how your chosen evidence conveys that tone."
+        ]
+      },
+      "Evaluation": {
+        category: "Evaluation",
+        badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-200",
+        formulaTitle: "SQA Evaluation Formula (E)",
+        steps: [
+          "1. Make a clear evaluative statement addressing how well the writer achieves their purpose (e.g., 'The conclusion is highly effective because...').",
+          "2. Provide specific textual evidence or identify a returning motif/image/idea.",
+          "3. Explain why this successfully reinforces the passage's central message or leaves a lasting impression."
+        ]
+      }
+    };
+
+    // Curated Higher English RUAE Passages & Questions
+    const INITIAL_PASSAGES = [
+      {
+        id: "passage-distraction",
+        title: "The Architecture of Distraction",
+        subtitle: "Adapted from a contemporary cultural commentary on digital attention",
+        source: "Scottish Broadsheet Review • Higher Practice Paper 1",
+        difficulty: "Higher Standard",
+        lines: [
+          "1. Step onto any commuter train between Edinburgh and Glasgow at eight in the morning and you will",
+          "2. witness a silent, luminous congregation. Heads bowed over glowing rectangles, thumbs scrolling",
+          "3. with mechanical precision, dozens of individuals occupy the same carriage yet inhabit entirely",
+          "4. separate universes. We like to tell ourselves that these devices are neutral tools—mere",
+          "5. digital Swiss Army knives designed for our convenience. That comforting illusion, however,",
+          "6. conceals a far more calculated reality.",
+          "7. Modern digital platforms are not passive utilities; they are voracious attention-harvesting",
+          "8. engines. Every notification badge, every infinite scroll, every algorithmically curated feed",
+          "9. has been meticulously engineered by behavioural psychologists to hijack our cognitive",
+          "10. vulnerabilities. Like brightly lit slot machines disguised as communication tools, our phones",
+          "11. dispense unpredictable bursts of novelty—an outrage-inducing headline here, a fleeting",
+          "12. validation there—keeping us tethered to the screen long after our original purpose has",
+          "13. evaporated.",
+          "14. Yet it is not merely our spare minutes that have been colonised by Silicon Valley; our",
+          "15. capacity for sustained, contemplative thought is quietly eroding too. Deep reading—the",
+          "16. slow, immersive wrestling with complex ideas that builds empathy and critical discernment—",
+          "17. requires mental stillness. When our waking hours are shattered into twelve-second fragments,",
+          "18. patience becomes an endangered virtue. Skimming replaces scrutiny. Nuance is flattened",
+          "19. into tribal slogans.",
+          "20. Naturally, defenders of this hyper-connected age argue that democratised access to",
+          "21. information has liberated human curiosity on an unprecedented scale. They point to",
+          "22. instant global communication, online archives, and collaborative learning as proof of",
+          "23. cultural enrichment. Undoubtedly, the encyclopaedic reach of the internet offers",
+          "24. extraordinary advantages—provided we retain control over how we use it. The tragedy is",
+          "25. that convenience has quietly mutated into compulsion.",
+          "26. Reclaiming our autonomy does not demand a romantic retreat to quill pens and candlelight.",
+          "27. It requires something far harder: deliberate friction. Turning off non-essential alerts,",
+          "28. leaving devices outside the bedroom, choosing long-form essays over algorithmic outrage—",
+          "29. these small acts of resistance reassert a simple truth. Our attention is the currency of",
+          "30. our lives; where we spend it determines who we become."
+        ],
+        questions: [
+          {
+            id: "q1-1",
+            number: 1,
+            type: "Own Words",
+            marks: 2,
+            lineStart: 1,
+            lineEnd: 6,
+            prompt: "Look at lines 1–6. Using your own words as far as possible, explain the contrast the writer establishes between how commuters view their phones and the reality of these devices.",
+            markingGuidance: "1 mark for explaining commuters see phones as helpful/harmless everyday instruments/aids; 1 mark for explaining this false belief hides a deliberate/manipulative design. Penalise lifting of 'neutral tools', 'convenience', 'comforting illusion', or 'calculated reality'."
+          },
+          {
+            id: "q1-2",
+            number: 2,
+            type: "Word Choice",
+            marks: 2,
+            lineStart: 7,
+            lineEnd: 13,
+            prompt: "Look at lines 7–13. Analyse how the writer's word choice conveys the aggressive and manipulative nature of digital platforms.",
+            markingGuidance: "Award 1 mark per valid quote + analysis of connotations + link to aggressive/manipulative nature. E.g., 'voracious' (connotations of insatiable hunger/greed, showing platforms endlessly consume human focus), 'hijack' (connotations of violent seizure/theft, suggesting users lose control of their own minds), 'tethered' (connotations of being tied/restrained like an animal, showing lack of freedom)."
+          },
+          {
+            id: "q1-3",
+            number: 3,
+            type: "Imagery",
+            marks: 2,
+            lineStart: 10,
+            lineEnd: 13,
+            prompt: "Look at lines 10–13. Analyse the effectiveness of the imagery in 'Like brightly lit slot machines disguised as communication tools'.",
+            markingGuidance: "2 marks for full 'Just as... so too...' explanation of the simile comparing phones to slot machines: Just as slot machines use flashy lights and random rewards to addict gamblers into repeatedly pulling a lever, so too do smartphones masquerade as useful gadgets while offering erratic social/news rewards to keep users hooked."
+          },
+          {
+            id: "q1-4",
+            number: 4,
+            type: "Sentence Structure",
+            marks: 2,
+            lineStart: 15,
+            lineEnd: 19,
+            prompt: "Look at lines 15–19. Analyse how the writer uses sentence structure to emphasise the negative impact of digital distraction on how we think.",
+            markingGuidance: "2 marks for identifying a specific structural feature + explaining its effect: e.g., Parenthesis ('—the slow, immersive wrestling... discernment—') defines and elevates the value of deep reading to highlight what we are losing; OR the pair of short, abrupt sentences at the end ('Skimming replaces scrutiny. Nuance is flattened into tribal slogans.') creates a blunt, forceful rhythm mimicking the loss of depth and complexity."
+          },
+          {
+            id: "q1-5",
+            number: 5,
+            type: "Link Question",
+            marks: 2,
+            lineStart: 20,
+            lineEnd: 25,
+            prompt: "Look at lines 20–25. Explain how the sentence 'Undoubtedly, the encyclopaedic reach of the internet offers extraordinary advantages—provided we retain control over how we use it.' (lines 23–24) acts as a link in the writer's argument.",
+            markingGuidance: "1 mark: 'encyclopaedic reach of the internet offers extraordinary advantages' refers back to the previous points about democratised information, instant communication and learning benefits. 1 mark: 'provided we retain control over how we use it' points forward to the writer's argument that convenience has turned into unhealthy compulsion / loss of autonomy."
+          },
+          {
+            id: "q1-6",
+            number: 6,
+            type: "Evaluation",
+            marks: 2,
+            lineStart: 26,
+            lineEnd: 30,
+            prompt: "Look at lines 26–30. How effective do you find the final paragraph as a conclusion to the passage as a whole?",
+            markingGuidance: "2 marks for evaluative comment + textual support: e.g., Effective because it offers practical solutions ('deliberate friction', triplet list of realistic habits) rather than unrealistic nostalgia ('quill pens and candlelight'), AND ends on a memorable final metaphor ('Our attention is the currency of our lives') linking back to the 'attention-harvesting' economy introduced earlier."
+          }
+        ]
+      },
+      {
+        id: "passage-rewilding",
+        title: "Ghosts in the Glen: The Rewilding Debate",
+        subtitle: "Adapted from an environmental essay on the Scottish Highlands",
+        source: "Caledonian Quarterly • Higher Practice Paper 2",
+        difficulty: "Higher Standard",
+        lines: [
+          "1. To stand on a windswept ridge above Glen Affric in late October is to witness a landscape",
+          "2. haunted by its own past. Across millions of acres of the Scottish Highlands, bare, peat-scoured",
+          "3. hillsides stretch toward the horizon like an immense, threadbare carpet. Tourists frequently",
+          "4. praise this treeless expanse as 'untouched wilderness', romanticising its brooding emptiness.",
+          "5. Ecologists, however, see something altogether starker: an ecological desert stripped of its",
+          "6. ancient Caledonian pinewoods through centuries of timber felling, overgrazing, and neglect.",
+          "7. Enter the rewilding movement, armed with bold ambitions to resurrect lost ecosystems.",
+          "8. Proponents envision valleys thick once more with birch, Scots pine, and rowan; rivers",
+          "9. stabilised by beaver dams; and hillsides humming with pollinators and birds of prey.",
+          "10. By fencing out excessive deer numbers and planting native saplings, conservationists argue",
+          "11. that Scotland could transform barren slopes into vibrant carbon sinks that combat climate",
+          "12. breakdown while reviving rural tourism.",
+          "13. Yet for many who actually live and work in these glens, such sweeping visions provoke",
+          "14. understandable unease rather than uncritical applause. Memories of the Highland Clearances—",
+          "15. when tenant families were forcibly evicted to make way for profitable sheep runs—still",
+          "16. linger in community consciousness. When wealthy absentee landowners or distant urban",
+          "17. charities purchase vast estates to lock them away behind deer fences, local crofters and",
+          "18. gamekeepers can feel like inconvenient footnotes in someone else's pastoral experiment.",
+          "19. Can a landscape truly be healed if its human communities are sidelined in the process?",
+          "20. That question lies at the heart of Scotland's land-use dilemma. True restoration cannot",
+          "21. mean turning the Highlands into a pristine museum exhibit from which working people are",
+          "22. excluded. Equally, clinging stubbornly to unsustainable land management ignores the",
+          "23. biodiversity crisis unfolding before our eyes. The future of the glens depends on partnership:",
+          "24. blending ecological ambition with local livelihoods so that both nature and people flourish."
+        ],
+        questions: [
+          {
+            id: "q2-1",
+            number: 1,
+            type: "Imagery",
+            marks: 2,
+            lineStart: 1,
+            lineEnd: 6,
+            prompt: "Look at lines 1–6. Analyse how the writer uses imagery to convey the degraded state of the Highland landscape.",
+            markingGuidance: "2 marks for 'Just as... so too...' analysis of either 'like an immense, threadbare carpet' (simile: just as a worn-out carpet has lost its pile and richness, so too have the hills been stripped of vegetation/trees) OR 'ecological desert' (metaphor: just as a desert is barren and lacks life, so too are the Highlands depleted of wildlife/forests)."
+          },
+          {
+            id: "q2-2",
+            number: 2,
+            type: "Sentence Structure",
+            marks: 2,
+            lineStart: 7,
+            lineEnd: 12,
+            prompt: "Look at lines 7–12. Analyse how sentence structure is used to convey the richness and variety of a rewilded landscape.",
+            markingGuidance: "2 marks for identifying the list separated by semicolons ('valleys thick once more...; rivers stabilised...; and hillsides humming...') and explaining how the cumulative structure builds a vivid, abundant picture of interconnected habitats returning to life."
+          },
+          {
+            id: "q2-3",
+            number: 3,
+            type: "Tone",
+            marks: 2,
+            lineStart: 13,
+            lineEnd: 18,
+            prompt: "Look at lines 13–18. Identify the writer's tone regarding local Highland communities' reactions and analyse how language creates this tone.",
+            markingGuidance: "1 mark for identifying a sympathetic/empathetic or critical-of-outsiders tone. 1 mark for quoting and analysing supporting evidence such as 'understandable unease', 'forcibly evicted', or 'inconvenient footnotes in someone else's pastoral experiment' (showing locals are treated as trivial/unimportant)."
+          },
+          {
+            id: "q2-4",
+            number: 4,
+            type: "Own Words",
+            marks: 2,
+            lineStart: 20,
+            lineEnd: 24,
+            prompt: "Look at lines 20–24. Using your own words, summarise the two extremes the writer warns against when deciding the future of the Highlands.",
+            markingGuidance: "1 mark: Excluding local residents/workers to create an untouched tourist/nature showcase ('pristine museum exhibit from which working people are excluded'). 1 mark: Refusing to change harmful/outdated practices despite severe damage to wildlife/nature ('clinging stubbornly to unsustainable land management ignores the biodiversity crisis')."
+          }
+        ]
+      },
+      {
+        id: "passage-libraries",
+        title: "Cathedrals of Quiet: Why Libraries Still Matter",
+        subtitle: "Adapted from an opinion column on civic spaces",
+        source: "The Civic Essayist • Higher Practice Paper 3",
+        difficulty: "Higher Standard",
+        lines: [
+          "1. Walk down almost any British high street today and you will notice an unspoken rule:",
+          "2. to exist in public is to spend money. Coffee shops demand the price of a flat white for",
+          "3. forty minutes of table space; shopping centres funnel pedestrians past glittering",
+          "4. storefronts engineered to provoke desire. Against this relentless commercial tide stands",
+          "5. one stubbornly radical institution: the public library.",
+          "6. Inside its doors, the logic of the market is suspended. Nobody asks for your credit card",
+          "7. before you sit down. Whether you are a retired pensioner reading the morning papers,",
+          "8. a teenager revising for Higher exams in a warm corner, or a jobseeker applying for work",
+          "9. on a public terminal, you belong there by right of citizenship alone. Libraries are true",
+          "10. cathedrals of quiet—democratic sanctuaries where knowledge, shelter, and dignity are",
+          "11. offered freely to all.",
+          "12. Why, then, do local authorities repeatedly treat these vital hubs as expendable luxuries",
+          "13. whenever budgets tighten? Short-sighted accountants measure a library's worth solely in",
+          "14. book-loan spreadsheets, blind to the invisible social fabric woven between its shelves.",
+          "15. When we shutter a branch library to save a fraction of a council's expenditure, we do",
+          "16. not merely lock away paperbacks; we extinguish a lifeline for the lonely, the curious,",
+          "17. and the vulnerable."
+        ],
+        questions: [
+          {
+            id: "q3-1",
+            number: 1,
+            type: "Word Choice",
+            marks: 2,
+            lineStart: 1,
+            lineEnd: 5,
+            prompt: "Look at lines 1–5. Analyse how the writer's word choice highlights the contrast between commercial high streets and public libraries.",
+            markingGuidance: "1 mark per valid quote + connotations + link: e.g., 'funnel' (connotations of channelling/herding people without choice into spending), 'relentless' (unstoppable, exhausting pressure of consumerism), or 'stubbornly radical' (brave, principled resistance to market norms)."
+          },
+          {
+            id: "q3-2",
+            number: 2,
+            type: "Imagery",
+            marks: 2,
+            lineStart: 9,
+            lineEnd: 11,
+            prompt: "Look at lines 9–11. Analyse the imagery in 'cathedrals of quiet' and explain what it conveys about the writer's attitude toward libraries.",
+            markingGuidance: "2 marks for 'Just as... so too...': Just as a cathedral is a sacred, awe-inspiring, peaceful place of refuge open to everyone, so too are libraries peaceful, deeply respected civic spaces that offer sanctuary and enlightenment to the whole community."
+          },
+          {
+            id: "q3-3",
+            number: 3,
+            type: "Tone",
+            marks: 2,
+            lineStart: 12,
+            lineEnd: 17,
+            prompt: "Look at lines 12–17. Identify the tone of the final paragraph and explain how the writer achieves it.",
+            markingGuidance: "1 mark for identifying an indignant / impassioned / critical tone. 1 mark for analysing evidence such as the opening rhetorical question ('Why, then, do local authorities...'), dismissive word choice ('Short-sighted accountants', 'expendable luxuries'), or the climax/metaphor ('extinguish a lifeline for the lonely, the curious, and the vulnerable')."
+          }
+        ]
+      }
+    ];
+
+    // Pre-populated Pupil Profiles so teachers/pupils can immediately test codes or create new ones
+    const INITIAL_PUPILS = {
+      "HGH-401": {
+        code: "HGH-401",
+        name: "Callum MacLeod",
+        classGroup: "5H1",
+        createdAt: "2026-11-18",
+        attempts: [
+          {
+            id: "att-101",
+            timestamp: "2026-11-28 14:15",
+            passageId: "passage-distraction",
+            passageTitle: "The Architecture of Distraction",
+            questionId: "q1-1",
+            questionNumber: 1,
+            questionType: "Own Words",
+            marksAwarded: 2,
+            maxMarks: 2,
+            pupilAnswer: "Commuters think their smartphones are harmless, helpful everyday gadgets, whereas in truth they have been deliberately designed to manipulate users.",
+            strengths: "Excellent translation into your own words without lifting key phrases from lines 4–6. Both sides of the contrast are clearly captured.",
+            improvements: "Full marks achieved. Keep maintaining this disciplined avoidance of lifting.",
+            modelAnswer: "Commuters assume their phones are harmless, practical aids for daily life (1), when in fact they have been intentionally engineered to control user behaviour (1)."
+          },
+          {
+            id: "att-102",
+            timestamp: "2026-11-28 14:22",
+            passageId: "passage-distraction",
+            passageTitle: "The Architecture of Distraction",
+            questionId: "q1-3",
+            questionNumber: 3,
+            questionType: "Imagery",
+            marksAwarded: 1,
+            maxMarks: 2,
+            pupilAnswer: "This simile compares phones to slot machines because they are addictive and keep people looking at their screens for ages.",
+            strengths: "You correctly identified the simile and understood the overall idea of addiction.",
+            improvements: "To earn the second mark at Higher level, you must explicitly unpack the literal root of the image first using 'Just as slot machines use flashy lights and unpredictable payouts to hook gamblers, so too do smartphones...'",
+            modelAnswer: "Just as brightly lit slot machines lure gamblers in with flashy visuals and random jackpots so they keep playing (1), so too do smartphones masquerade as useful tools while offering unpredictable social rewards to keep users addicted (1)."
+          },
+          {
+            id: "att-103",
+            timestamp: "2026-11-29 10:05",
+            passageId: "passage-libraries",
+            passageTitle: "Cathedrals of Quiet: Why Libraries Still Matter",
+            questionId: "q3-1",
+            questionNumber: 1,
+            questionType: "Word Choice",
+            marksAwarded: 2,
+            maxMarks: 2,
+            pupilAnswer: "'Funnel' has connotations of channelling or herding people narrowly in one direction, showing shoppers have little free choice. 'Stubbornly' has connotations of determined resistance, showing libraries bravely oppose commercial pressure.",
+            strengths: "Spot-on SQA structure: concise quotes, clear connotations, and direct links back to the contrast in the question.",
+            improvements: "Full marks achieved! Model exam technique.",
+            modelAnswer: "'Funnel' has connotations of forcing or channelling people down a narrow path, conveying how shopping centres manipulate pedestrians into spending (1). Conversely, 'stubbornly' has connotations of principled determination, showing how libraries refuse to bow to commercialism (1)."
+          }
+        ]
+      },
+      "HGH-719": {
+        code: "HGH-719",
+        name: "Isla Henderson",
+        classGroup: "5H2",
+        createdAt: "2026-11-19",
+        attempts: [
+          {
+            id: "att-201",
+            timestamp: "2026-11-27 11:30",
+            passageId: "passage-rewilding",
+            passageTitle: "Ghosts in the Glen: The Rewilding Debate",
+            questionId: "q2-3",
+            questionNumber: 3,
+            questionType: "Tone",
+            marksAwarded: 2,
+            maxMarks: 2,
+            pupilAnswer: "The writer adopts an empathetic yet indignant tone towards the treatment of Highland locals. Calling locals 'inconvenient footnotes' has connotations of being trivial, minor details easily ignored, showing how outsiders dismiss residents' livelihoods.",
+            strengths: "Precise identification of tone paired with sharp word-choice analysis of 'inconvenient footnotes'.",
+            improvements: "Full marks achieved.",
+            modelAnswer: "The writer creates an empathetic and indignant tone (1). Describing locals as 'inconvenient footnotes' has connotations of being minor, bothersome details tacked onto the end of a page, highlighting how wealthy estates disregard resident communities (1)."
+          },
+          {
+            id: "att-202",
+            timestamp: "2026-11-27 11:41",
+            passageId: "passage-rewilding",
+            passageTitle: "Ghosts in the Glen: The Rewilding Debate",
+            questionId: "q2-2",
+            questionNumber: 2,
+            questionType: "Sentence Structure",
+            marksAwarded: 1,
+            maxMarks: 2,
+            pupilAnswer: "The writer uses semicolons in lines 8–9 to separate different parts of nature.",
+            strengths: "You accurately identified the semicolons in lines 8–9.",
+            improvements: "Naming the punctuation alone earns 1 mark at most; explain that it creates a cumulative list of flourishing habitats (forests, rivers, wildlife) to emphasise the rich biodiversity rewilding could restore.",
+            modelAnswer: "The writer uses a cumulative list separated by semicolons ('valleys thick...; rivers stabilised...; and hillsides humming...') (1) to build up a rich, abundant picture of diverse ecosystems thriving together (1)."
+          }
+        ]
+      }
+    };
+
+    // Application State (In-memory multi-pupil store)
+    const state = {
+      pupils: JSON.parse(JSON.stringify(INITIAL_PUPILS)),
+      passages: JSON.parse(JSON.stringify(INITIAL_PASSAGES)),
+      currentUserCode: null, // null when logged out
+      activeView: "login", // 'login' | 'workspace' | 'dashboard' | 'teacher'
+      selectedPassageId: INITIAL_PASSAGES[0].id,
+      selectedQuestionIndex: 0,
+      draftAnswers: {}, // keyed by `${pupilCode}_${questionId}`
+      latestFeedback: {}, // keyed by `${pupilCode}_${questionId}`
+      showFormulaHint: true,
+      mobileTab: "passage", // 'passage' | 'question' for small screens
+      isGrading: false,
+      isGeneratingPassage: false
+    };
+
+    /**
+     * ============================================================================
+     * UTILITY HELPERS (Toast, Clipboard, Exponential Backoff Fetch)
+     * ============================================================================
+     */
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const colors = {
+        success: "bg-emerald-900 text-white border-emerald-700",
+        error: "bg-rose-900 text-white border-rose-700",
+        info: "bg-slate-900 text-white border-slate-700"
+      };
+      toast.className = `pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `
+        <span>${escapeHtml(message)}</span>
+        <button class="text-white/70 hover:text-white ml-2" aria-label="Close">&times;</button>
+      `;
+      toast.querySelector("button").onclick = () => toast.remove();
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove("translate-y-2", "opacity-0");
+      });
+
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-2");
+        setTimeout(() => toast.remove(), 300);
+      }, 3800);
+    }
+
+    function copyTextToClipboard(text, label = "Code") {
+      try {
+        const tempInput = document.createElement("textarea");
+        tempInput.value = text;
+        tempInput.style.position = "fixed";
+        tempInput.style.left = "-9999px";
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand("copy");
+        document.body.removeChild(tempInput);
+        showToast(`${label} copied: ${text}`, "success");
+      } catch (err) {
+        showToast(`Could not copy automatically. Your code is ${text}`, "info");
+      }
+    }
+
+    function escapeHtml(str) {
+      if (typeof str !== "string") return "";
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function generateUniquePupilCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+      let code = "";
+      do {
+        const prefix = "HGH";
+        const num = Math.floor(100 + Math.random() * 899);
+        code = `${prefix}-${num}`;
+      } while (state.pupils[code]);
+      return code;
+    }
+
+    // Exponential backoff fetch wrapper for Gemini API
+    async function fetchGeminiWithBackoff(payload, maxRetries = 3) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+      let delay = 1000;
+
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            if (response.status === 429 || response.status >= 500) {
+              throw new Error(`HTTP ${response.status}`);
+            }
+            const errBody = await response.text();
+            throw new Error(`API Error ${response.status}: ${errBody}`);
+          }
+
+          return await response.json();
+        } catch (error) {
+          if (attempt === maxRetries) {
+            throw error;
+          }
+          await new Promise(resolve => setTimeout(resolve, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    /**
+     * ============================================================================
+     * ANALYTICS & PERFORMANCE CALCULATIONS
+     * ============================================================================
+     */
+
+    function getPupilStats(pupil) {
+      const attempts = pupil.attempts || [];
+      let totalEarned = 0;
+      let totalPossible = 0;
+
+      const byType = {};
+      Object.keys(RUAE_SKILL_META).forEach(type => {
+        byType[type] = { earned: 0, possible: 0, count: 0 };
+      });
+
+      attempts.forEach(att => {
+        totalEarned += att.marksAwarded;
+        totalPossible += att.maxMarks;
+        if (!byType[att.questionType]) {
+          byType[att.questionType] = { earned: 0, possible: 0, count: 0 };
+        }
+        byType[att.questionType].earned += att.marksAwarded;
+        byType[att.questionType].possible += att.maxMarks;
+        byType[att.questionType].count += 1;
+      });
+
+      const overallPct = totalPossible > 0 ? Math.round((totalEarned / totalPossible) * 100) : null;
+
+      // Determine weakest & strongest attempted skills
+      let weakestSkill = null;
+      let weakestPct = 101;
+      let strongestSkill = null;
+      let strongestPct = -1;
+
+      Object.entries(byType).forEach(([skill, data]) => {
+        if (data.count > 0 && data.possible > 0) {
+          const pct = Math.round((data.earned / data.possible) * 100);
+          if (pct < weakestPct) {
+            weakestPct = pct;
+            weakestSkill = skill;
+          }
+          if (pct >= strongestPct) {
+            strongestPct = pct;
+            strongestSkill = skill;
+          }
+        }
+      });
+
+      return {
+        attemptCount: attempts.length,
+        totalEarned,
+        totalPossible,
+        overallPct,
+        byType,
+        weakestSkill,
+        weakestPct,
+        strongestSkill,
+        strongestPct
+      };
+    }
+
+    function getGradeBandLabel(pct) {
+      if (pct === null) return { label: "Not Started", color: "text-slate-500 bg-slate-100" };
+      if (pct >= 85) return { label: "Band 1 (A Upper)", color: "text-emerald-800 bg-emerald-100" };
+      if (pct >= 70) return { label: "Band 2 (A)", color: "text-emerald-700 bg-emerald-50" };
+      if (pct >= 60) return { label: "Band 3 (B)", color: "text-indigo-800 bg-indigo-100" };
+      if (pct >= 50) return { label: "Band 5 (C)", color: "text-amber-800 bg-amber-100" };
+      return { label: "Needs Support", color: "text-rose-800 bg-rose-100" };
+    }
+
+    /**
+     * ============================================================================
+     * AI SQA EXAMINER MARKING & PASSAGE GENERATION
+     * ============================================================================
+     */
+
+    async function gradePupilResponse(passage, question, pupilAnswer) {
+      const relevantLines = passage.lines
+        .slice(Math.max(0, question.lineStart - 1), question.lineEnd)
+        .join("\n");
+
+      const systemPrompt = `You are a senior SQA (Scottish Qualifications Authority) Higher English marker specialising in Reading for Understanding, Analysis and Evaluation (RUAE).
+Grade the pupil's answer strictly and constructively using authentic SQA Higher English marking principles:
+- For 'Own Words' questions: Award 0 marks for points that merely 'lift' key descriptive or figurative words from the passage without translating them into the pupil's own words.
+- For 'Word Choice' questions: Require an accurate brief quote, clear explanation of connotations, and an explicit link to the writer's point/attitude (1 mark per well-developed point).
+- For 'Imagery' questions: Require identification/quote of the image, unpacking of the literal root ('Just as...'), and connection to the figurative context ('...so too...'). Full 2 marks only if both literal and figurative sides are clearly explained.
+- For 'Sentence Structure' questions: Require identification of a specific structural technique/punctuation, textual reference, and clear analysis of its effect in context.
+- For 'Tone' questions: Require an accurate tone adjective plus analysis of supporting language evidence.
+- For 'Link Question': 1 mark for quoting the backward-looking phrase + summarising the previous idea; 1 mark for quoting the forward-looking phrase + summarising the new idea.
+- For 'Evaluation' questions: Require a clear evaluative judgment supported by textual evidence and explanation of why it works effectively.
+
+Address the pupil directly in a supportive, encouraging Scottish classroom tone ("You..."). Keep feedback clear, specific, and actionable.`;
+
+      const userPrompt = `PASSAGE TITLE: "${passage.title}"
+RELEVANT LINES (${question.lineStart}–${question.lineEnd}):
+${relevantLines}
+
+QUESTION ${question.number} [${question.type} — ${question.marks} marks]:
+${question.prompt}
+
+OFFICIAL MARKING GUIDANCE:
+${question.markingGuidance}
+
+PUPIL'S SUBMITTED ANSWER:
+"${pupilAnswer}"`;
+
+      const payload = {
+        contents: [{ parts: [{ text: userPrompt }] }],
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              marksAwarded: { type: "INTEGER" },
+              maxMarks: { type: "INTEGER" },
+              strengths: { type: "STRING" },
+              improvements: { type: "STRING" },
+              modelAnswer: { type: "STRING" },
+              formulaCheck: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    step: { type: "STRING" },
+                    met: { type: "BOOLEAN" }
+                  },
+                  required: ["step", "met"]
+                }
+              }
+            },
+            required: ["marksAwarded", "maxMarks", "strengths", "improvements", "modelAnswer", "formulaCheck"]
+          }
+        }
+      };
+
+      try {
+        const result = await fetchGeminiWithBackoff(payload);
+        const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) throw new Error("Empty AI response");
+        const parsed = JSON.parse(text);
+        // Clamp marks safely
+        parsed.maxMarks = question.marks;
+        parsed.marksAwarded = Math.max(0, Math.min(question.marks, Number(parsed.marksAwarded) || 0));
+        return parsed;
+      } catch (err) {
+        // Intelligent offline/fallback rubric evaluation if network/API is unavailable
+        return runLocalHeuristicGrader(question, pupilAnswer);
+      }
+    }
+
+    function runLocalHeuristicGrader(question, answer) {
+      const clean = answer.trim();
+      const hasQuotes = /['"‘’“”]/.test(clean);
+      const wordCount = clean.split(/\s+/).length;
+      const lower = clean.toLowerCase();
+
+      let awarded = 0;
+      const checks = [];
+
+      if (question.type === "Own Words") {
+        const noQuotes = !hasQuotes;
+        checks.push({ step: "Avoided direct copying/quotes", met: noQuotes });
+        checks.push({ step: "Sufficient detail for full marks", met: wordCount >= 18 });
+        if (wordCount >= 10) awarded += 1;
+        if (wordCount >= 20 && noQuotes) awarded += 1;
+      } else if (question.type === "Imagery") {
+        const hasJustAs = lower.includes("just as") || lower.includes("literally");
+        const hasSoToo = lower.includes("so too") || lower.includes("figuratively") || lower.includes("shows");
+        checks.push({ step: "Quoted the image accurately", met: hasQuotes });
+        checks.push({ step: "Unpacked literal root ('Just as...')", met: hasJustAs });
+        checks.push({ step: "Connected to figurative context ('...so too...')", met: hasSoToo });
+        if (hasQuotes && (hasJustAs || wordCount >= 16)) awarded += 1;
+        if (hasQuotes && hasJustAs && hasSoToo) awarded += 1;
+      } else if (question.type === "Word Choice") {
+        const hasConnotations = lower.includes("connotation") || lower.includes("suggests") || lower.includes("implies") || lower.includes("associat");
+        checks.push({ step: "Selected a concise quote", met: hasQuotes });
+        checks.push({ step: "Analysed connotations", met: hasConnotations });
+        checks.push({ step: "Linked back to the question's focus", met: wordCount >= 18 });
+        if (hasQuotes && hasConnotations) awarded += 1;
+        if (hasQuotes && hasConnotations && wordCount >= 22) awarded += 1;
+      } else {
+        checks.push({ step: "Included textual evidence/reference", met: hasQuotes || wordCount >= 12 });
+        checks.push({ step: "Explained effect in context", met: wordCount >= 18 });
+        if (wordCount >= 12) awarded += 1;
+        if (wordCount >= 22 && hasQuotes) awarded += 1;
+      }
+
+      awarded = Math.min(question.marks, awarded);
+
+      return {
+        marksAwarded: awarded,
+        maxMarks: question.marks,
+        strengths: awarded > 0
+          ? "You engaged clearly with the question and structured a focused response."
+          : "You made a start on addressing the passage, though more specific SQA technique is needed.",
+        improvements: awarded < question.marks
+          ? "Ensure you explicitly follow every step of the SQA formula panel above (concise quotation + analytical explanation tied directly to the prompt)."
+          : "Strong Higher-level structure—compare your phrasing with the model response below to refine further.",
+        modelAnswer: question.markingGuidance,
+        formulaCheck: checks
+      };
+    }
+
+    async function generateCustomPassageWithAI(topic) {
+      const systemPrompt = `You are a Scottish Higher English assessment writer. Write a sophisticated, engaging non-fiction journalism/opinion passage (18–24 numbered lines, 3–4 paragraphs) suitable for SQA Higher English RUAE, followed by 4 authentic Higher-level questions (covering Own Words, Word Choice, Imagery, and Sentence Structure or Tone).
+Every line in the 'lines' array MUST start with its line number like "1. First line text..." up to the final line.`;
+
+      const userPrompt = `Write an unseen Higher English RUAE passage and 4 questions on the topic: "${topic}".`;
+
+      const payload = {
+        contents: [{ parts: [{ text: userPrompt }] }],
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              title: { type: "STRING" },
+              subtitle: { type: "STRING" },
+              lines: {
+                type: "ARRAY",
+                items: { type: "STRING" }
+              },
+              questions: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    number: { type: "INTEGER" },
+                    type: {
+                      type: "STRING",
+                      enum: ["Own Words", "Word Choice", "Imagery", "Sentence Structure", "Tone", "Link Question", "Evaluation"]
+                    },
+                    marks: { type: "INTEGER" },
+                    lineStart: { type: "INTEGER" },
+                    lineEnd: { type: "INTEGER" },
+                    prompt: { type: "STRING" },
+                    markingGuidance: { type: "STRING" }
+                  },
+                  required: ["number", "type", "marks", "lineStart", "lineEnd", "prompt", "markingGuidance"]
+                }
+              }
+            },
+            required: ["title", "subtitle", "lines", "questions"]
+          }
+        }
+      };
+
+      const result = await fetchGeminiWithBackoff(payload);
+      const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) throw new Error("Failed to generate passage");
+      const data = JSON.parse(text);
+
+      const newId = `passage-ai-${Date.now()}`;
+      return {
+        id: newId,
+        title: data.title,
+        subtitle: data.subtitle,
+        source: "AI Bespoke Higher Paper • Unseen Practice",
+        difficulty: "Higher Unseen",
+        lines: data.lines,
+        questions: data.questions.map((q, idx) => ({
+          ...q,
+          id: `${newId}-q${idx + 1}`,
+          number: idx + 1,
+          marks: 2
+        }))
+      };
+    }
+
+    /**
+     * ============================================================================
+     * RENDERING & VIEW CONTROLLERS
+     * ============================================================================
+     */
+
+    function renderApp() {
+      renderHeader();
+      const root = document.getElementById("app-root");
+
+      if (!state.currentUserCode && state.activeView !== "teacher") {
+        renderLoginView(root);
+        return;
+      }
+
+      if (state.activeView === "teacher") {
+        renderTeacherOverview(root);
+        return;
+      }
+
+      if (state.activeView === "dashboard") {
+        renderPupilDashboard(root);
+        return;
+      }
+
+      renderWorkspaceView(root);
+    }
+
+    function renderHeader() {
+      const container = document.getElementById("header-actions");
+      const currentPupil = state.currentUserCode ? state.pupils[state.currentUserCode] : null;
+
+      if (!currentPupil) {
+        container.innerHTML = `
+          <button onclick="switchView('${state.activeView === 'teacher' ? 'login' : 'teacher'}')"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-colors flex items-center gap-2 ${
+              state.activeView === 'teacher'
+                ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span>${state.activeView === 'teacher' ? 'Back to Pupil Login' : 'Teacher Class View'}</span>
+          </button>
+        `;
+        return;
+      }
+
+      const stats = getPupilStats(currentPupil);
+
+      container.innerHTML = `
+        <!-- Navigation Tabs -->
+        <nav class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <button onclick="switchView('workspace')"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
+              state.activeView === 'workspace'
+                ? 'bg-white text-indigo-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }">
+            RUAE Practice
+          </button>
+          <button onclick="switchView('dashboard')"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 ${
+              state.activeView === 'dashboard'
+                ? 'bg-white text-indigo-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }">
+            <span>My Progress</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[11px] bg-indigo-100 text-indigo-800">${stats.attemptCount}</span>
+          </button>
+        </nav>
+
+        <!-- Pupil Code Pill -->
+        <button onclick="copyTextToClipboard('${currentPupil.code}', 'Pupil Code')"
+          title="Click to copy your Pupil Code"
+          class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-900 text-xs font-semibold transition-colors">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>${escapeHtml(currentPupil.name)}</span>
+          <span class="font-mono bg-white px-1.5 py-0.5 rounded border border-indigo-200 text-indigo-700">${currentPupil.code}</span>
+        </button>
+
+        <!-- Sign Out -->
+        <button onclick="logoutPupil()"
+          class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:text-rose-700 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors"
+          title="Switch Pupil or Sign Out">
+          Switch Pupil
+        </button>
+      `;
+    }
+
+    function switchView(viewName) {
+      state.activeView = viewName;
+      renderApp();
+    }
+
+    function logoutPupil() {
+      state.currentUserCode = null;
+      state.activeView = "login";
+      renderApp();
+      showToast("Signed out. Enter a pupil code or create a new profile.", "info");
+    }
+
+    /**
+     * ----------------------------------------------------------------------------
+     * VIEW 1: PUPIL CODE LOGIN & REGISTRATION
+     * ----------------------------------------------------------------------------
+     */
+    function renderLoginView(root) {
+      const demoPupils = Object.values(state.pupils);
+
+      root.innerHTML = `
+        <div class="flex-1 flex items-center justify-center p-4 sm:p-8 bg-gradient-to-b from-slate-50 to-indigo-50/40">
+          <div class="max-w-4xl w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+
+            <!-- Left Column: Intro & Demo Quick-Access -->
+            <div class="lg:col-span-5 bg-indigo-950 text-white rounded-3xl p-6 sm:p-8 flex flex-col justify-between shadow-xl">
+              <div>
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-900/80 border border-indigo-700 text-indigo-200 text-xs font-semibold mb-5">
+                  <span>SQA Higher English</span>
+                  <span>•</span>
+                  <span>30-Mark Paper Prep</span>
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+                  Master RUAE with Instant SQA Marking.
+                </h2>
+                <p class="mt-3 text-indigo-200 text-sm leading-relaxed">
+                  Practise Understanding, Analysis, and Evaluation questions on authentic non-fiction passages. Log in with your individual Pupil Code to track your skill breakdown and receive tailored examiner feedback.
+                </p>
+
+                <div class="mt-6 space-y-3 text-xs text-indigo-100">
+                  <div class="flex items-start gap-2.5">
+                    <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0 font-bold">✓</span>
+                    <span>Step-by-step SQA formula scaffolds (Word Choice, Imagery, Link, Tone)</span>
+                  </div>
+                  <div class="flex items-start gap-2.5">
+                    <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0 font-bold">✓</span>
+                    <span>Line-by-line examiner feedback &amp; model full-mark answers</span>
+                  </div>
+                  <div class="flex items-start gap-2.5">
+                    <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0 font-bold">✓</span>
+                    <span>Individual Pupil Code tracking across every RUAE question type</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Quick Demo Logins -->
+              <div class="mt-8 pt-6 border-t border-indigo-800/80">
+                <p class="text-xs font-semibold uppercase tracking-wider text-indigo-300 mb-3">Quick Demo Pupil Codes</p>
+                <div class="space-y-2">
+                  ${demoPupils.slice(0, 3).map(p => {
+                    const stats = getPupilStats(p);
+                    return `
+                      <button onclick="loginWithCode('${p.code}')"
+                        class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-indigo-900/60 hover:bg-indigo-800 border border-indigo-700/70 text-left transition-all group">
+                        <div>
+                          <div class="text-sm font-semibold text-white group-hover:text-indigo-100">${escapeHtml(p.name)}</div>
+                          <div class="text-[11px] text-indigo-300">Class ${escapeHtml(p.classGroup || 'Higher')} • ${stats.attemptCount} graded</div>
+                        </div>
+                        <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-950 text-emerald-300 border border-indigo-700">
+                          ${p.code}
+                        </span>
+                      </button>
+                    `;
+                  }).join("")}
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Column: Enter Pupil Code OR Generate New Pupil Code -->
+            <div class="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-lg flex flex-col justify-between">
+              <div>
+                <h3 class="text-xl font-bold text-slate-900">Sign In with Pupil Code</h3>
+                <p class="text-sm text-slate-500 mt-1">Enter your personal code to resume your RUAE record.</p>
+
+                <form onsubmit="handleCodeLoginSubmit(event)" class="mt-4 flex flex-col sm:flex-row gap-3">
+                  <input
+                    id="pupil-code-input"
+                    type="text"
+                    placeholder="e.g. HGH-401"
+                    maxlength="12"
+                    class="flex-1 px-4 py-3 rounded-xl border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 outline-none font-mono uppercase text-base tracking-wider"
+                    required
+                  />
+                  <button type="submit"
+                    class="px-6 py-3 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white font-semibold text-sm shadow-xs transition-all cursor-pointer">
+                    Continue &rarr;
+                  </button>
+                </form>
+
+                <div class="my-7 flex items-center gap-3">
+                  <div class="h-px bg-slate-200 flex-1"></div>
+                  <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Or New Pupil</span>
+                  <div class="h-px bg-slate-200 flex-1"></div>
+                </div>
+
+                <h3 class="text-lg font-bold text-slate-900">Generate a New Pupil Code</h3>
+                <p class="text-sm text-slate-500 mt-1">First time here? Create your profile to receive a unique tracking code.</p>
+
+                <form onsubmit="handleNewPupilSubmit(event)" class="mt-4 space-y-4">
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2">
+                      <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
+                      <input
+                        id="new-pupil-name"
+                        type="text"
+                        placeholder="e.g. Eilidh Fraser"
+                        class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 outline-none text-sm"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-700 mb-1">Class / Set</label>
+                      <input
+                        id="new-pupil-class"
+                        type="text"
+                        placeholder="e.g. 5H1"
+                        class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 outline-none text-sm"
+                      />
+                    </div>
+                  </div>
+                  <button type="submit"
+                    class="w-full py-3 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-semibold text-sm shadow-xs transition-all cursor-pointer flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span>Create Profile &amp; Issue My Pupil Code</span>
+                  </button>
+                </form>
+              </div>
+
+              <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <span>Aligned with SQA Higher English RUAE Standards</span>
+                <button onclick="switchView('teacher')" class="text-indigo-700 hover:underline font-semibold">
+                  Open Teacher Class View &rarr;
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      `;
+    }
+
+    function handleCodeLoginSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById("pupil-code-input");
+      const code = (input.value || "").trim().toUpperCase();
+      loginWithCode(code);
+    }
+
+    function loginWithCode(code) {
+      if (!state.pupils[code]) {
+        showToast(`Pupil code "${code}" not found. Check the code or create a new profile.`, "error");
+        return;
+      }
+      state.currentUserCode = code;
+      state.activeView = "workspace";
+      renderApp();
+      showToast(`Welcome back, ${state.pupils[code].name} (${code})!`, "success");
+    }
+
+    function handleNewPupilSubmit(e) {
+      e.preventDefault();
+      const nameInput = document.getElementById("new-pupil-name");
+      const classInput = document.getElementById("new-pupil-class");
+      const name = (nameInput.value || "").trim();
+      const classGroup = (classInput.value || "Higher").trim();
+
+      if (!name) {
+        showToast("Please enter your name.", "error");
+        return;
+      }
+
+      const newCode = generateUniquePupilCode();
+      state.pupils[newCode] = {
+        code: newCode,
+        name,
+        classGroup,
+        createdAt: new Date().toISOString().split("T")[0],
+        attempts: []
+      };
+
+      state.currentUserCode = newCode;
+      state.activeView = "workspace";
+      renderApp();
+      showToast(`Profile created! Your Pupil Code is ${newCode}`, "success");
+    }
+
+    /**
+     * ----------------------------------------------------------------------------
+     * VIEW 2: RUAE PRACTICE WORKSPACE (Split Passage + Interactive SQA Coach)
+     * ----------------------------------------------------------------------------
+     */
+    function renderWorkspaceView(root) {
+      const pupil = state.pupils[state.currentUserCode];
+      const passage = state.passages.find(p => p.id === state.selectedPassageId) || state.passages[0];
+      const question = passage.questions[state.selectedQuestionIndex] || passage.questions[0];
+      const skillMeta = RUAE_SKILL_META[question.type] || RUAE_SKILL_META["Own Words"];
+
+      const draftKey = `${pupil.code}_${question.id}`;
+      const currentDraft = state.draftAnswers[draftKey] || "";
+      const feedback = state.latestFeedback[draftKey] || null;
+
+      root.innerHTML = `
+        <!-- Sub-bar: Passage Selector + AI Passage Generator + Mobile View Switch -->
+        <div class="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-3">
+          <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- Passage Picker -->
+            <div class="flex items-center gap-2 flex-1 min-w-[240px]">
+              <label for="passage-select" class="text-xs font-bold uppercase tracking-wider text-slate-500 shrink-0">Passage:</label>
+              <select id="passage-select" onchange="selectPassage(this.value)"
+                class="w-full max-w-md px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-900 focus:border-indigo-600 outline-none">
+                ${state.passages.map(p => `
+                  <option value="${p.id}" ${p.id === passage.id ? 'selected' : ''}>
+                    ${escapeHtml(p.title)} (${p.questions.length} Qs)
+                  </option>
+                `).join("")}
+              </select>
+            </div>
+
+            <!-- Generate Unseen Passage Button -->
+            <div class="flex items-center gap-2">
+              <button onclick="openGeneratePassageModal()"
+                class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs sm:text-sm font-semibold transition-colors flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+                <span>New Unseen Passage</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Mobile Tab Switcher (Visible below lg breakpoint) -->
+          <div class="lg:hidden mt-3 grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+            <button onclick="setMobileTab('passage')"
+              class="py-2 rounded-lg text-xs font-bold transition-all ${
+                state.mobileTab === 'passage' ? 'bg-white text-indigo-900 shadow-xs' : 'text-slate-600'
+              }">
+              1. Read Passage (Lines ${question.lineStart}–${question.lineEnd})
+            </button>
+            <button onclick="setMobileTab('question')"
+              class="py-2 rounded-lg text-xs font-bold transition-all ${
+                state.mobileTab === 'question' ? 'bg-white text-indigo-900 shadow-xs' : 'text-slate-600'
+              }">
+              2. Answer Q${question.number} [${question.marks}m]
+            </button>
+          </div>
+        </div>
+
+        <!-- Main Split-Pane Workspace -->
+        <div class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+          <!-- LEFT PANE: Reading Passage (6 cols on lg) -->
+          <section id="passage-pane" class="lg:col-span-6 bg-paper rounded-2xl border border-slate-200 shadow-xs overflow-hidden ${
+            state.mobileTab === 'question' ? 'hidden lg:block' : 'block'
+          }">
+            <div class="p-5 sm:p-6 border-b border-slate-200/80 bg-white">
+              <div class="flex items-center justify-between gap-2 text-xs text-slate-500 font-medium mb-1">
+                <span>${escapeHtml(passage.source)}</span>
+                <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
+                  Focus: Lines ${question.lineStart}–${question.lineEnd}
+                </span>
+              </div>
+              <h2 class="font-serif text-xl sm:text-2xl font-bold text-slate-900 leading-snug">
+                ${escapeHtml(passage.title)}
+              </h2>
+              <p class="text-xs sm:text-sm text-slate-500 italic mt-1">${escapeHtml(passage.subtitle)}</p>
+            </div>
+
+            <div id="passage-scroll-box" class="p-5 sm:p-6 font-serif text-sm sm:text-[15px] leading-relaxed text-slate-800 space-y-1 max-h-[68vh] overflow-y-auto">
+              ${passage.lines.map((lineText, idx) => {
+                const lineNum = idx + 1;
+                const isHighlighted = lineNum >= question.lineStart && lineNum <= question.lineEnd;
+                return `
+                  <div data-line="${lineNum}"
+                    class="passage-line px-2.5 py-1 rounded-lg ${
+                      isHighlighted
+                        ? 'bg-amber-100/80 border-l-4 border-amber-500 font-normal text-slate-950'
+                        : 'border-l-4 border-transparent text-slate-700'
+                    }">
+                    ${escapeHtml(lineText)}
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </section>
+
+          <!-- RIGHT PANE: Question Stepper, SQA Formula Coach & Answer Box (6 cols on lg) -->
+          <section class="lg:col-span-6 space-y-4 ${
+            state.mobileTab === 'passage' ? 'hidden lg:block' : 'block'
+          }">
+            <!-- Question Number Stepper Pills -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs flex items-center justify-between gap-2 overflow-x-auto">
+              <div class="flex items-center gap-1.5">
+                ${passage.questions.map((q, idx) => {
+                  const isActive = idx === state.selectedQuestionIndex;
+                  const alreadyAnswered = pupil.attempts.some(a => a.questionId === q.id);
+                  return `
+                    <button onclick="selectQuestion(${idx})"
+                      class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                        isActive
+                          ? 'bg-indigo-900 text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }">
+                      <span>Q${q.number}</span>
+                      ${alreadyAnswered ? `<span class="w-2 h-2 rounded-full ${isActive ? 'bg-emerald-300' : 'bg-emerald-500'}"></span>` : ''}
+                    </button>
+                  `;
+                }).join("")}
+              </div>
+              <span class="text-xs font-semibold text-slate-500 shrink-0 px-2">
+                Question ${question.number} of ${passage.questions.length}
+              </span>
+            </div>
+
+            <!-- Active Question Card -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-1 rounded-lg text-xs font-bold border ${skillMeta.badgeClass}">
+                    ${escapeHtml(question.type)}
+                  </span>
+                  <span class="text-xs font-semibold text-slate-500">${escapeHtml(skillMeta.category)}</span>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-slate-900 text-white text-xs font-bold">
+                  ${question.marks} ${question.marks === 1 ? 'mark' : 'marks'}
+                </span>
+              </div>
+
+              <p class="text-base sm:text-lg font-semibold text-slate-900 leading-snug">
+                ${escapeHtml(question.prompt)}
+              </p>
+
+              <!-- Collapsible SQA Formula Scaffold -->
+              <div class="mt-4 rounded-xl bg-indigo-50/70 border border-indigo-100 overflow-hidden">
+                <button onclick="toggleFormulaHint()"
+                  class="w-full px-4 py-2.5 flex items-center justify-between text-left text-xs font-bold text-indigo-900 hover:bg-indigo-100/60 transition-colors cursor-pointer">
+                  <span class="flex items-center gap-2">
+                    <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                    </svg>
+                    <span>${escapeHtml(skillMeta.formulaTitle)}</span>
+                  </span>
+                  <span>${state.showFormulaHint ? 'Hide Guide ▲' : 'Show Guide ▼'}</span>
+                </button>
+                ${state.showFormulaHint ? `
+                  <ul class="px-4 pb-3 pt-1 space-y-1.5 text-xs text-indigo-950/90 border-t border-indigo-100/80">
+                    ${skillMeta.steps.map(step => `<li class="leading-relaxed">• ${escapeHtml(step)}</li>`).join("")}
+                  </ul>
+                ` : ''}
+              </div>
+
+              <!-- Pupil Response Textarea -->
+              <div class="mt-4">
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="pupil-answer-box" class="text-xs font-bold text-slate-700">Your Answer (recorded under ${pupil.code})</label>
+                  <button onclick="setMobileTab('passage')" class="lg:hidden text-xs font-semibold text-indigo-700 underline">
+                    View Lines ${question.lineStart}–${question.lineEnd}
+                  </button>
+                </div>
+                <textarea
+                  id="pupil-answer-box"
+                  rows="5"
+                  oninput="updateDraftAnswer(this.value)"
+                  placeholder="Write your Higher English response here using bullet points or clear analytical sentences..."
+                  class="w-full p-3.5 rounded-xl border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 outline-none text-sm leading-relaxed text-slate-900"
+                >${escapeHtml(currentDraft)}</textarea>
+              </div>
+
+              <!-- Submit & Navigation Actions -->
+              <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                  <button onclick="prevQuestion()" ${state.selectedQuestionIndex === 0 ? 'disabled' : ''}
+                    class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
+                    &larr; Prev
+                  </button>
+                  <button onclick="nextQuestion()" ${state.selectedQuestionIndex >= passage.questions.length - 1 ? 'disabled' : ''}
+                    class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
+                    Next &rarr;
+                  </button>
+                </div>
+
+                <button onclick="submitAnswerForMarking()" ${state.isGrading ? 'disabled' : ''}
+                  class="px-5 py-2.5 rounded-xl bg-indigo-900 hover:bg-indigo-800 disabled:bg-indigo-400 text-white text-sm font-semibold shadow-xs transition-all flex items-center gap-2 cursor-pointer">
+                  ${state.isGrading ? `
+                    <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                    </svg>
+                    <span class="animate-pulse-subtle">SQA Examiner Marking...</span>
+                  ` : `
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>Mark &amp; Record Answer</span>
+                  `}
+                </button>
+              </div>
+            </div>
+
+            <!-- Instant Examiner Feedback Panel -->
+            ${feedback ? renderFeedbackCard(feedback) : ''}
+          </section>
+        </div>
+      `;
+
+      // Auto-scroll passage container to highlighted lines
+      requestAnimationFrame(() => {
+        const scrollBox = document.getElementById("passage-scroll-box");
+        const firstHighlighted = scrollBox?.querySelector(`[data-line="${question.lineStart}"]`);
+        if (scrollBox && firstHighlighted) {
+          scrollBox.scrollTo({
+            top: Math.max(0, firstHighlighted.offsetTop - scrollBox.offsetTop - 24),
+            behavior: "smooth"
+          });
+        }
+      });
+    }
+
+    function renderFeedbackCard(fb) {
+      const isFullMarks = fb.marksAwarded === fb.maxMarks;
+      const isZero = fb.marksAwarded === 0;
+      const bannerStyle = isFullMarks
+        ? "bg-emerald-50 border-emerald-200 text-emerald-950"
+        : isZero
+        ? "bg-rose-50 border-rose-200 text-rose-950"
+        : "bg-amber-50 border-amber-200 text-amber-950";
+
+      const badgeStyle = isFullMarks
+        ? "bg-emerald-600 text-white"
+        : isZero
+        ? "bg-rose-600 text-white"
+        : "bg-amber-600 text-white";
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 sm:p-5 border-b flex items-center justify-between gap-3 ${bannerStyle}">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider opacity-80">SQA Examiner Feedback</span>
+              <h4 class="text-base font-bold mt-0.5">
+                ${isFullMarks ? 'Full Marks Achieved!' : isZero ? 'Needs Revision Against SQA Criteria' : 'Partial Credit — Nearly There!'}
+              </h4>
+            </div>
+            <div class="px-4 py-2 rounded-xl font-extrabold text-base shadow-xs ${badgeStyle}">
+              ${fb.marksAwarded} / ${fb.maxMarks}
+            </div>
+          </div>
+
+          <div class="p-5 space-y-4 text-sm">
+            <!-- Formula Checklist -->
+            ${Array.isArray(fb.formulaCheck) && fb.formulaCheck.length > 0 ? `
+              <div class="flex flex-wrap gap-2">
+                ${fb.formulaCheck.map(item => `
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${
+                    item.met
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-slate-100 text-slate-600 border-slate-200'
+                  }">
+                    <span>${item.met ? '✓' : '○'}</span>
+                    <span>${escapeHtml(item.step)}</span>
+                  </span>
+                `).join("")}
+              </div>
+            ` : ''}
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-100">
+                <div class="text-xs font-bold text-emerald-900 uppercase tracking-wider mb-1">What Worked Well</div>
+                <p class="text-slate-800 text-xs sm:text-sm leading-relaxed">${escapeHtml(fb.strengths)}</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-amber-50/60 border border-amber-100">
+                <div class="text-xs font-bold text-amber-900 uppercase tracking-wider mb-1">How to Secure Full Marks</div>
+                <p class="text-slate-800 text-xs sm:text-sm leading-relaxed">${escapeHtml(fb.improvements)}</p>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Exemplar Higher Answer</div>
+              <p class="text-slate-800 text-xs sm:text-sm leading-relaxed italic">${escapeHtml(fb.modelAnswer)}</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function selectPassage(passageId) {
+      state.selectedPassageId = passageId;
+      state.selectedQuestionIndex = 0;
+      renderApp();
+    }
+
+    function selectQuestion(idx) {
+      state.selectedQuestionIndex = idx;
+      renderApp();
+    }
+
+    function prevQuestion() {
+      if (state.selectedQuestionIndex > 0) {
+        state.selectedQuestionIndex--;
+        renderApp();
+      }
+    }
+
+    function nextQuestion() {
+      const passage = state.passages.find(p => p.id === state.selectedPassageId) || state.passages[0];
+      if (state.selectedQuestionIndex < passage.questions.length - 1) {
+        state.selectedQuestionIndex++;
+        renderApp();
+      }
+    }
+
+    function toggleFormulaHint() {
+      state.showFormulaHint = !state.showFormulaHint;
+      renderApp();
+    }
+
+    function setMobileTab(tab) {
+      state.mobileTab = tab;
+      renderApp();
+    }
+
+    function updateDraftAnswer(val) {
+      const pupil = state.pupils[state.currentUserCode];
+      const passage = state.passages.find(p => p.id === state.selectedPassageId) || state.passages[0];
+      const question = passage.questions[state.selectedQuestionIndex] || passage.questions[0];
+      state.draftAnswers[`${pupil.code}_${question.id}`] = val;
+    }
+
+    async function submitAnswerForMarking() {
+      if (state.isGrading) return;
+
+      const pupil = state.pupils[state.currentUserCode];
+      const passage = state.passages.find(p => p.id === state.selectedPassageId) || state.passages[0];
+      const question = passage.questions[state.selectedQuestionIndex] || passage.questions[0];
+      const draftKey = `${pupil.code}_${question.id}`;
+      const answer = (state.draftAnswers[draftKey] || "").trim();
+
+      if (answer.length < 5) {
+        showToast("Please write a fuller response before submitting for SQA marking.", "error");
+        return;
+      }
+
+      state.isGrading = true;
+      renderApp();
+
+      try {
+        const result = await gradePupilResponse(passage, question, answer);
+        state.latestFeedback[draftKey] = result;
+
+        // Record attempt on the pupil's individual performance profile
+        const now = new Date();
+        const timestamp = `${now.toISOString().split("T")[0]} ${now.toTimeString().slice(0, 5)}`;
+        pupil.attempts.unshift({
+          id: `att-${Date.now()}`,
+          timestamp,
+          passageId: passage.id,
+          passageTitle: passage.title,
+          questionId: question.id,
+          questionNumber: question.number,
+          questionType: question.type,
+          marksAwarded: result.marksAwarded,
+          maxMarks: result.maxMarks,
+          pupilAnswer: answer,
+          strengths: result.strengths,
+          improvements: result.improvements,
+          modelAnswer: result.modelAnswer
+        });
+
+        showToast(`Scored ${result.marksAwarded}/${result.maxMarks} — recorded to ${pupil.code}!`, "success");
+      } finally {
+        state.isGrading = false;
+        renderApp();
+      }
+    }
+
+    /**
+     * ----------------------------------------------------------------------------
+     * VIEW 3: INDIVIDUAL PUPIL PERFORMANCE DASHBOARD
+     * ----------------------------------------------------------------------------
+     */
+    function renderPupilDashboard(root) {
+      const pupil = state.pupils[state.currentUserCode];
+      const stats = getPupilStats(pupil);
+      const band = getGradeBandLabel(stats.overallPct);
+
+      root.innerHTML = `
+        <div class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+          <!-- Top Pupil Identity & Code Banner -->
+          <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="text-2xl font-extrabold text-slate-900">${escapeHtml(pupil.name)}</h2>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
+                  Class ${escapeHtml(pupil.classGroup || 'Higher')}
+                </span>
+                <span class="px-3 py-0.5 rounded-full text-xs font-bold ${band.color}">
+                  ${band.label}
+                </span>
+              </div>
+              <p class="text-sm text-slate-500 mt-1">
+                Individual Higher English RUAE Performance Record &amp; Diagnostic Feedback
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="px-4 py-2.5 rounded-2xl bg-indigo-50 border border-indigo-200 flex items-center gap-3">
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Pupil Access Code</div>
+                  <div class="font-mono text-lg font-extrabold text-indigo-950">${pupil.code}</div>
+                </div>
+                <button onclick="copyTextToClipboard('${pupil.code}', 'Pupil Code')"
+                  class="px-3 py-1.5 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white text-xs font-semibold cursor-pointer">
+                  Copy
+                </button>
+              </div>
+
+              <button onclick="copyPupilProgressReport('${pupil.code}')"
+                class="px-4 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold cursor-pointer">
+                Copy Full Report
+              </button>
+            </div>
+          </div>
+
+          <!-- KPI Summary Row -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Overall Accuracy</div>
+              <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-3xl font-extrabold text-slate-900">
+                  ${stats.overallPct !== null ? `${stats.overallPct}%` : '—'}
+                </span>
+                <span class="text-xs text-slate-500">(${stats.totalEarned}/${stats.totalPossible} marks)</span>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Questions Graded</div>
+              <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-3xl font-extrabold text-indigo-900">${stats.attemptCount}</span>
+                <span class="text-xs text-slate-500">responses logged</span>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Strongest Skill</div>
+              <div class="mt-2">
+                <div class="text-base font-bold text-emerald-800">
+                  ${stats.strongestSkill ? escapeHtml(stats.strongestSkill) : 'Complete a question'}
+                </div>
+                <div class="text-xs text-slate-500 mt-0.5">
+                  ${stats.strongestSkill ? `${stats.strongestPct}% accuracy` : 'No data yet'}
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Priority Study Target</div>
+              <div class="mt-2">
+                <div class="text-base font-bold text-amber-800">
+                  ${stats.weakestSkill ? escapeHtml(stats.weakestSkill) : 'Try any RUAE skill'}
+                </div>
+                <div class="text-xs text-slate-500 mt-0.5">
+                  ${stats.weakestSkill ? `${stats.weakestPct}% accuracy — review SQA formula` : 'Start practising'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Skill Breakdown & Attempt History -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- Skill Mastery Bars (5 cols) -->
+            <div class="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
+              <div>
+                <h3 class="text-lg font-bold text-slate-900">RUAE Skill Breakdown</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Performance across SQA question types</p>
+              </div>
+
+              <div class="space-y-4 pt-1">
+                ${Object.entries(RUAE_SKILL_META).map(([skill, meta]) => {
+                  const data = stats.byType[skill] || { earned: 0, possible: 0, count: 0 };
+                  const pct = data.possible > 0 ? Math.round((data.earned / data.possible) * 100) : null;
+                  const barColor = pct === null
+                    ? "bg-slate-200"
+                    : pct >= 75
+                    ? "bg-emerald-500"
+                    : pct >= 50
+                    ? "bg-amber-500"
+                    : "bg-rose-500";
+
+                  return `
+                    <div>
+                      <div class="flex items-center justify-between text-xs font-semibold mb-1.5">
+                        <span class="text-slate-800">${escapeHtml(skill)}</span>
+                        <span class="text-slate-500">
+                          ${pct !== null ? `${data.earned}/${data.possible} (${pct}%)` : 'Not attempted'}
+                        </span>
+                      </div>
+                      <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                        <div class="h-full rounded-full transition-all duration-500 ${barColor}" style="width: ${pct !== null ? pct : 0}%"></div>
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+
+              <div class="pt-4 border-t border-slate-100">
+                <button onclick="switchView('workspace')"
+                  class="w-full py-3 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white text-sm font-semibold cursor-pointer">
+                  Continue Practising Questions &rarr;
+                </button>
+              </div>
+            </div>
+
+            <!-- Detailed Graded History Log (7 cols) -->
+            <div class="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 shadow-xs">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="text-lg font-bold text-slate-900">Recorded Responses &amp; Feedback</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">Click any attempt to inspect examiner feedback</p>
+                </div>
+              </div>
+
+              ${pupil.attempts.length === 0 ? `
+                <div class="p-8 text-center rounded-2xl bg-slate-50 border border-dashed border-slate-300">
+                  <p class="text-sm font-semibold text-slate-700">No graded responses recorded yet for ${escapeHtml(pupil.code)}.</p>
+                  <p class="text-xs text-slate-500 mt-1">Head to the RUAE Practice workspace to answer your first question.</p>
+                  <button onclick="switchView('workspace')" class="mt-4 px-4 py-2 rounded-xl bg-indigo-900 text-white text-xs font-semibold cursor-pointer">
+                    Start Practising
+                  </button>
+                </div>
+              ` : `
+                <div class="space-y-3 max-h-[560px] overflow-y-auto pr-1">
+                  ${pupil.attempts.map(att => {
+                    const meta = RUAE_SKILL_META[att.questionType] || RUAE_SKILL_META["Own Words"];
+                    const scoreBadge = att.marksAwarded === att.maxMarks
+                      ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                      : att.marksAwarded === 0
+                      ? "bg-rose-100 text-rose-800 border-rose-200"
+                      : "bg-amber-100 text-amber-800 border-amber-200";
+
+                    return `
+                      <div class="p-4 rounded-2xl border border-slate-200 hover:border-indigo-200 bg-slate-50/50 transition-all">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${meta.badgeClass}">
+                              ${escapeHtml(att.questionType)}
+                            </span>
+                            <span class="text-xs font-bold text-slate-800">
+                              ${escapeHtml(att.passageTitle)} • Q${att.questionNumber}
+                            </span>
+                          </div>
+                          <div class="flex items-center gap-2">
+                            <span class="text-[11px] text-slate-400">${escapeHtml(att.timestamp)}</span>
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold border ${scoreBadge}">
+                              ${att.marksAwarded}/${att.maxMarks}
+                            </span>
+                          </div>
+                        </div>
+
+                        <p class="mt-2 text-xs text-slate-700 bg-white p-2.5 rounded-xl border border-slate-200/80">
+                          <span class="font-semibold text-slate-900">Your answer:</span> "${escapeHtml(att.pupilAnswer)}"
+                        </p>
+
+                        <div class="mt-2.5 text-xs text-slate-600 space-y-1">
+                          <p><span class="font-bold text-emerald-800">Strengths:</span> ${escapeHtml(att.strengths)}</p>
+                          <p><span class="font-bold text-amber-800">Next Step:</span> ${escapeHtml(att.improvements)}</p>
+                        </div>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+              `}
+            </div>
+
+          </div>
+        </div>
+      `;
+    }
+
+    function copyPupilProgressReport(code) {
+      const pupil = state.pupils[code];
+      if (!pupil) return;
+      const stats = getPupilStats(pupil);
+
+      const lines = [
+        `HIGHER ENGLISH RUAE PROGRESS REPORT`,
+        `Pupil: ${pupil.name} (${pupil.code}) | Class: ${pupil.classGroup}`,
+        `Overall Score: ${stats.totalEarned}/${stats.totalPossible} (${stats.overallPct !== null ? stats.overallPct + '%' : 'N/A'})`,
+        `Strongest Skill: ${stats.strongestSkill || 'N/A'} | Priority Target: ${stats.weakestSkill || 'N/A'}`,
+        `--------------------------------------------------`,
+        ...pupil.attempts.map(a =>
+          `[${a.timestamp}] ${a.passageTitle} Q${a.questionNumber} (${a.questionType}): ${a.marksAwarded}/${a.maxMarks} — ${a.improvements}`
+        )
+      ];
+
+      copyTextToClipboard(lines.join("\n"), "Progress Report");
+    }
+
+    /**
+     * ----------------------------------------------------------------------------
+     * VIEW 4: TEACHER / CLASS OVERVIEW (Inspect all Pupil Codes & Generate Codes)
+     * ----------------------------------------------------------------------------
+     */
+    function renderTeacherOverview(root) {
+      const pupilsList = Object.values(state.pupils);
+
+      root.innerHTML = `
+        <div class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+          <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-700">Teacher Console</span>
+              <h2 class="text-2xl font-extrabold text-slate-900 mt-0.5">Class Pupil Codes &amp; RUAE Performance</h2>
+              <p class="text-sm text-slate-500 mt-1">Issue pupil codes, monitor individual progress across question types, or inspect feedback logs.</p>
+            </div>
+
+            <form onsubmit="handleTeacherAddPupil(event)" class="flex flex-wrap items-center gap-2">
+              <input id="teacher-pupil-name" type="text" placeholder="New pupil name..." required
+                class="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-indigo-600" />
+              <input id="teacher-pupil-class" type="text" placeholder="Class (e.g. 5H1)"
+                class="w-28 px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-indigo-600" />
+              <button type="submit"
+                class="px-4 py-2.5 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white text-sm font-semibold cursor-pointer">
+                + Issue Code
+              </button>
+            </form>
+          </div>
+
+          <!-- Pupil Roster Table -->
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th class="py-3.5 px-5">Pupil Name</th>
+                    <th class="py-3.5 px-4">Access Code</th>
+                    <th class="py-3.5 px-4">Class</th>
+                    <th class="py-3.5 px-4">Attempts</th>
+                    <th class="py-3.5 px-4">Accuracy</th>
+                    <th class="py-3.5 px-4">Priority Target</th>
+                    <th class="py-3.5 px-5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-sm">
+                  ${pupilsList.map(p => {
+                    const stats = getPupilStats(p);
+                    const band = getGradeBandLabel(stats.overallPct);
+                    return `
+                      <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="py-4 px-5 font-bold text-slate-900">${escapeHtml(p.name)}</td>
+                        <td class="py-4 px-4">
+                          <button onclick="copyTextToClipboard('${p.code}', 'Pupil Code')"
+                            class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 cursor-pointer">
+                            ${p.code}
+                          </button>
+                        </td>
+                        <td class="py-4 px-4 text-slate-600">${escapeHtml(p.classGroup || 'Higher')}</td>
+                        <td class="py-4 px-4 font-semibold text-slate-700">${stats.attemptCount}</td>
+                        <td class="py-4 px-4">
+                          <span class="px-2.5 py-1 rounded-full text-xs font-bold ${band.color}">
+                            ${stats.overallPct !== null ? `${stats.overallPct}% (${stats.totalEarned}/${stats.totalPossible})` : 'No attempts'}
+                          </span>
+                        </td>
+                        <td class="py-4 px-4 text-xs font-semibold text-amber-800">
+                          ${stats.weakestSkill ? escapeHtml(stats.weakestSkill) : '—'}
+                        </td>
+                        <td class="py-4 px-5 text-right space-x-2">
+                          <button onclick="openPupilRecordAsTeacher('${p.code}')"
+                            class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">
+                            View Record
+                          </button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function handleTeacherAddPupil(e) {
+      e.preventDefault();
+      const nameEl = document.getElementById("teacher-pupil-name");
+      const classEl = document.getElementById("teacher-pupil-class");
+      const name = (nameEl.value || "").trim();
+      const classGroup = (classEl.value || "5H1").trim();
+      if (!name) return;
+
+      const code = generateUniquePupilCode();
+      state.pupils[code] = {
+        code,
+        name,
+        classGroup,
+        createdAt: new Date().toISOString().split("T")[0],
+        attempts: []
+      };
+      renderApp();
+      showToast(`Issued code ${code} for ${name}`, "success");
+    }
+
+    function openPupilRecordAsTeacher(code) {
+      state.currentUserCode = code;
+      state.activeView = "dashboard";
+      renderApp();
+    }
+
+    /**
+     * ----------------------------------------------------------------------------
+     * MODAL: GENERATE BESPOKE UNSEEN HIGHER ENGLISH PASSAGE
+     * ----------------------------------------------------------------------------
+     */
+    function openGeneratePassageModal() {
+      const overlay = document.getElementById("modal-overlay");
+      const content = document.getElementById("modal-content");
+
+      content.innerHTML = `
+        <div class="flex items-center justify-between pb-4 border-b border-slate-200">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">Generate Unseen Higher RUAE Passage</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Creates a custom editorial article with 4 SQA-calibrated questions</p>
+          </div>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500 text-lg cursor-pointer">&times;</button>
+        </div>
+
+        <form onsubmit="handleGeneratePassageSubmit(event)" class="mt-4 space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Passage Topic or Theme</label>
+            <input id="ai-topic-input" type="text" required
+              placeholder="e.g. Fast fashion, Artificial intelligence in art, Space tourism, Youth sport..."
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-indigo-600 outline-none text-sm" />
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            ${["Fast Fashion & Throwaway Culture", "Artificial Intelligence in Journalism", "The Decline of High Street Cinemas", "Competitive Youth Sport"].map(suggestion => `
+              <button type="button" onclick="document.getElementById('ai-topic-input').value = '${suggestion}'"
+                class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-800 text-xs font-medium transition-colors cursor-pointer">
+                ${suggestion}
+              </button>
+            `).join("")}
+          </div>
+
+          <div class="pt-3 flex items-center justify-end gap-3">
+            <button type="button" onclick="closeModal()"
+              class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+              Cancel
+            </button>
+            <button id="generate-passage-submit-btn" type="submit"
+              class="px-5 py-2.5 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white text-xs sm:text-sm font-semibold shadow-xs cursor-pointer">
+              Generate Passage &amp; Questions
+            </button>
+          </div>
+        </form>
+      `;
+
+      overlay.classList.remove("hidden");
+      overlay.classList.add("flex");
+    }
+
+    function closeModal() {
+      const overlay = document.getElementById("modal-overlay");
+      overlay.classList.add("hidden");
+      overlay.classList.remove("flex");
+    }
+
+    async function handleGeneratePassageSubmit(e) {
+      e.preventDefault();
+      if (state.isGeneratingPassage) return;
+
+      const topicInput = document.getElementById("ai-topic-input");
+      const btn = document.getElementById("generate-passage-submit-btn");
+      const topic = (topicInput.value || "").trim();
+      if (!topic) return;
+
+      state.isGeneratingPassage = true;
+      btn.disabled = true;
+      btn.textContent = "Writing Higher Passage...";
+
+      try {
+        const newPassage = await generateCustomPassageWithAI(topic);
+        state.passages.unshift(newPassage);
+        state.selectedPassageId = newPassage.id;
+        state.selectedQuestionIndex = 0;
+        closeModal();
+        renderApp();
+        showToast(`New unseen passage "${newPassage.title}" ready!`, "success");
+      } catch (err) {
+        showToast("Could not generate a new passage right now. Please try one of the built-in papers.", "error");
+        btn.disabled = false;
+        btn.textContent = "Generate Passage & Questions";
+      } finally {
+        state.isGeneratingPassage = false;
+      }
+    }
+
+    // Close modal when clicking backdrop
+    document.getElementById("modal-overlay").addEventListener("click", (e) => {
+      if (e.target.id === "modal-overlay") closeModal();
+    });
+
+    // Boot application
+    window.addEventListener("DOMContentLoaded", () => {
+      renderApp();
+    });
+  </script>
+</body>
+</html>
